@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Modules\BIENESTAR\Http\Controllers\AuthController;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,6 +14,9 @@ use Illuminate\Http\Request;
 |
 */
 
-Route::middleware('auth:api')->get('/sica', function (Request $request) {
-    return $request->user();
+Route::post('/Api/login', [AuthController::class, 'login']);
+Route::post('/Api/logout', [AuthController::class, 'logout']);
+
+Route::middleware('auth:sanctum')->prefix('sica')->group(function(){
+ 
 });

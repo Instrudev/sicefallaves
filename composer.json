@@ -17,7 +17,7 @@
         "jenssegers/date": "*",
         "kwn/number-to-words": "^2.8",
         "laravel/framework": "^8.65",
-        "laravel/sanctum": "^2.11",
+        "laravel/sanctum": "2.15",
         "laravel/socialite": "^5.12",
         "laravel/tinker": "^2.5",
         "laravel/ui": "^3.4",

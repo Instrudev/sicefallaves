@@ -24,17 +24,20 @@ class ReportController extends Controller
      * Display a listing of the resource.
      * @return Renderable
      */
-    public function report_quarterlie_index () 
+    public function report_quarterlie_index()
     {
-        $courses = Course::orderBy('code','Asc')->get()->mapWithKeys(function ($course) {
+        $courses = Course::orderBy('code', 'Asc')->get()->mapWithKeys(function ($course) {
             return [$course->id => $course->program->name . ' - ' . $course->code];
         });
-        return view('sigac::reports.quarterlies.index')->with(['titlePage' => 'Consultar trimestralización',
-        'titleView' => 'Consultar trimestralización',
-        'courses'=>$courses]);
+        return view('sigac::reports.quarterlies.index')->with([
+            'titlePage' => 'Consultar trimestralización',
+            'titleView' => 'Consultar trimestralización',
+            'courses' => $courses
+        ]);
     }
-     
-    public function report_quarterlie_search(Request $request){
+
+    public function report_quarterlie_search(Request $request)
+    {
         $course_id = $request->input('course_id');
         $quarterlies = Quarterly::with('training_project.courses.program', 'learning_outcome.competencie', 'learning_outcome.people.professions', 'learning_outcome.instructor_program_outcomes.instructor_program.instructor_program_people.person')
             ->whereHas('training_project.courses', function ($query) use ($course_id) {
@@ -42,7 +45,7 @@ class ReportController extends Controller
             })
             ->get()
             ->groupBy(function ($quarterly) {
-                
+
                 $competencieName = $quarterly->learning_outcome->competencie->name;
                 return str_replace('-' . $quarterly->quarter_number, '', $competencieName);
             })
@@ -53,9 +56,9 @@ class ReportController extends Controller
                 });
             });
 
-            
+
         $instructor_programs = InstructorProgram::where('course_id', $course_id)->get();
-    
+
         $executedHours = [];
         $executedHoursCompetency = [];
 
@@ -69,36 +72,36 @@ class ReportController extends Controller
                 $learningOutcomeName = $outcome->learning_outcome->name;
                 $competencie = $outcome->learning_outcome->competencie->name;
                 $outcomeHours = $outcome->hour;
-        
+
                 // Inicializa la entrada para el trimestre si no existe
                 if (!isset($executedHours[$quarterNumber])) {
                     $executedHours[$quarterNumber] = [];
                 }
 
-                 // Inicializa la entrada para el trimestre si no existe
-                 if (!isset($executedHoursCompetency[$quarterNumber])) {
+                // Inicializa la entrada para el trimestre si no existe
+                if (!isset($executedHoursCompetency[$quarterNumber])) {
                     $executedHoursCompetency[$quarterNumber] = [];
                 }
-        
+
                 // Inicializa la entrada para el resultado de aprendizaje si no existe
                 if (!isset($executedHours[$quarterNumber][$learningOutcomeName])) {
                     $executedHours[$quarterNumber][$learningOutcomeName] = 0;
                 }
-        
+
                 // Inicializa la entrada para la competencia si no existe
                 if (!isset($executedHoursCompetency[$quarterNumber][$learningOutcome][$competencie])) {
                     $executedHoursCompetency[$quarterNumber][$learningOutcome][$competencie] = 0;
                 }
-        
+
                 // Crea un identificador único para la combinación de resultado de aprendizaje y horas
                 $uniqueKey = $quarterNumber . '-' . $learningOutcomeName . '-' . $outcomeHours;
                 $uniqueCompetencie = $quarterNumber . '-' . $competencie . '-' . $learningOutcome . '-' . $outcomeHours;
-        
+
                 // Solo suma si esta combinación de horas no ha sido procesada previamente
                 if (!isset($uniqueHours[$uniqueKey])) {
                     // Suma la hora y marca esta combinación como procesada
                     $executedHours[$quarterNumber][$learningOutcomeName] += $outcomeHours;
-                    
+
                     // Marca esta combinación como ya sumada
                     $uniqueHours[$uniqueKey] = true;
                 }
@@ -107,10 +110,10 @@ class ReportController extends Controller
                     // Suma la hora y marca esta combinación como procesada
                     $executedHoursCompetency[$quarterNumber][$learningOutcome][$competencie] += $outcomeHours;
                     $uniqueHoursCompetencie[$uniqueCompetencie] = true;
-                }                
+                }
             }
         }
-    
+
         $course = Course::findOrFail($course_id);
         $courseNumber = $course->program->quarter_number;
         $programId = $course->program->id;
@@ -139,24 +142,26 @@ class ReportController extends Controller
         ]);
     }
 
-    public function instructors_index(){
+    public function instructors_index()
+    {
         return view('sigac::reports.instructors.index')->with([
             'titlePage' => 'Consultar datos de instructores',
-            'titleView' => 'Consultar datos de instructores',          
+            'titleView' => 'Consultar datos de instructores',
         ]);
     }
 
-    public function instructors_search(Request $request){
+    public function instructors_search(Request $request)
+    {
         $day = $request->day;
 
         $instructor_program = InstructorProgram::with('instructor_program_people.person', 'environment_instructor_programs.environment')
-        ->where('date', $day)
-        ->get()
-        ->groupBy(function ($instructor_name) {
+            ->where('date', $day)
+            ->get()
+            ->groupBy(function ($instructor_name) {
                 foreach ($instructor_name->instructor_program_people as $ip) {
-                        return $ip->person->first_name . ' ' . $ip->person->first_last_name. ' '. $ip->person->second_last_name;
+                    return $ip->person->first_name . ' ' . $ip->person->first_last_name . ' ' . $ip->person->second_last_name;
                 }
-        });
+            });
 
         $instructor_emails = $instructor_program->map(function ($programs) {
             foreach ($programs as $program) {
@@ -179,27 +184,106 @@ class ReportController extends Controller
 
         return view('sigac::reports.instructors.table')->with([
             'titlePage' => 'Consultar datos de instructores',
-            'titleView' => 'Consultar datos de instructores',        
+            'titleView' => 'Consultar datos de instructores',
             'instructor_program' => $instructor_program,
             'instructor_emails' => $instructor_emails,
             'instructor_telephones' => $instructor_telephones
         ]);
     }
 
-    public function environments_index(){
+    public function instructors_search_Api(Request $request)
+    {
+        $day = $request->day;
+
+        $query = InstructorProgram::with([
+            'instructor_program_people.person',
+            'environment_instructor_programs.environment',
+        ]);
+
+        if (!empty($day)) {
+            $query->whereDate('date', $day);
+        }
+
+        $programs = $query->get();
+
+        $rows = [];
+
+        foreach ($programs as $program) {
+            // Fecha y horas (ajusta los formatos si quieres solo HH:MM)
+            $fecha = (string) ($program->date ?? '');
+            $hora_inicio = $program->start_time ?? '';
+            $hora_fin = $program->end_time ?? '';
+
+            foreach ($program->instructor_program_people as $ip) {
+                $person = $ip->person;
+                if (!$person)
+                    continue;
+
+                $name = trim(
+                    ($person->first_name ?? '') . ' ' .
+                    ($person->first_last_name ?? '') . ' ' .
+                    ($person->second_last_name ?? '')
+                );
+
+                $email = $person->sena_email
+                    ?? $person->misena_email
+                    ?? $person->personal_email
+                    ?? '';
+
+                $phone = collect([$person->telephone1, $person->telephone2, $person->telephone3])
+                    ->filter()->unique()->implode(' - ');
+
+                if ($program->environment_instructor_programs->isNotEmpty()) {
+                    foreach ($program->environment_instructor_programs as $eip) {
+                        $rows[] = [
+                            'name' => $name,
+                            'email' => $email,
+                            'phone' => $phone,
+                            'environment' => $eip->environment?->name ?? '',
+                            'angle_deg' => $eip->angle_deg,
+                            'date' => $fecha,
+                            'start_date' => $hora_inicio,
+                            'end_date' => $hora_fin,
+                        ];
+                    }
+                } else {
+                    $rows[] = [
+                        'name' => $name,
+                        'email' => $email,
+                        'phone' => $phone,
+                        'ambiente' => '',
+                        'angle_deg' => null,
+                        'fecha' => $fecha,
+                        'hora_inicio' => $hora_inicio,
+                        'hora_fin' => $hora_fin,
+                    ];
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'total' => count($rows),
+            'data' => $rows,
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    public function environments_index()
+    {
         return view('sigac::reports.environments.index')->with([
             'titlePage' => 'Consultar disponibilidad de ambientes',
-            'titleView' => 'Consultar disponibilidad de ambientes',          
+            'titleView' => 'Consultar disponibilidad de ambientes',
         ]);
     }
 
-    public function environments_search(Request $request){
+    public function environments_search(Request $request)
+    {
         $day = $request->day;
 
         $instructor_program = InstructorProgram::with('environment_instructor_programs.environment', 'instructor_program_people.person')
-        ->where('date', $day)
-        ->orderBy('created_at', 'Asc')
-        ->get();
+            ->where('date', $day)
+            ->orderBy('created_at', 'Asc')
+            ->get();
 
         $id = [];
 
@@ -214,7 +298,7 @@ class ReportController extends Controller
         // Obtener los ambientes que NO están programados
         $unprogrammedEnvironments = Environment::whereNotIn('id', $programmedEnvironmentIds)->whereNotIn('class_environment_id', $extern)->get();
 
-        $d = $unprogrammedEnvironments->map(function ($u){
+        $d = $unprogrammedEnvironments->map(function ($u) {
             $id = $u->id;
             $name = $u->name;
 
@@ -231,11 +315,12 @@ class ReportController extends Controller
         ]);
     }
 
-    public function search_person (Request $request){
+    public function search_person(Request $request)
+    {
         $term = $request->input('applicant');
         $persons = Person::whereRaw("CONCAT(first_name, ' ', first_last_name, ' ', second_last_name) LIKE ?", ['%' . $term . '%'])->get();
 
-        
+
         $results = [];
         foreach ($persons as $person) {
             $results[] = [
@@ -247,7 +332,8 @@ class ReportController extends Controller
         return response()->json($results);
     }
 
-    public function institucional_request_store(Request $request){
+    public function institucional_request_store(Request $request)
+    {
         try {
             $institucional_request = $request->has('institucional_request') ? 1 : 0;
             $applicant = $request->input('applicant');
@@ -260,7 +346,7 @@ class ReportController extends Controller
             $start_time_environment = $request->input('start_time_environment');
             $end_time_environment = $request->input('end_time_environment');
 
-            if($institucional_request == 1){
+            if ($institucional_request == 1) {
                 $i = new InstitucionalRequest;
                 $i->person_id = $applicant;
                 $i->reason = $reason;
@@ -275,31 +361,33 @@ class ReportController extends Controller
 
                 $mensaje = 'Se reasigno el ambiente correctamente';
                 return response()->json(['success' => $mensaje]);
-            }else{
+            } else {
                 $environment_instructor_program = EnvironmentInstructorProgram::where('instructor_program_id', $instructor_program_id)->first();
                 $environment_instructor_program->environment_id = $environment;
                 $environment_instructor_program->save();
 
                 $mensaje = 'Se reasigno el ambiente correctamente';
-                return response()->json(['success' => $mensaje]);            
+                return response()->json(['success' => $mensaje]);
             }
-            
-            
-        } catch(\Exception $e){
+
+
+        } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with(['error'=> 'Error al eliminar la programación']);
+            return redirect()->back()->with(['error' => 'Error al eliminar la programación']);
 
         }
     }
 
-    public function active_courses_index(){
+    public function active_courses_index()
+    {
         return view('sigac::reports.active_courses.index')->with([
             'titlePage' => 'Fichas activas',
-            'titleView' => 'Fichas Activas'        
+            'titleView' => 'Fichas Activas'
         ]);
     }
 
-    public function active_courses_search(Request $request){
+    public function active_courses_search(Request $request)
+    {
 
         $quarterlie = $request->input('quarterlie');
 
@@ -307,18 +395,18 @@ class ReportController extends Controller
             $active_courses = Course::where('status', 'Activo')->whereHas('instructor_programs', function ($query) use ($quarterlie) {
                 $query->where('quarter_number', $quarterlie);
             })->with('program', 'instructor_programs', 'person')->get();
-    
+
             return view('sigac::reports.active_courses.table')->with([
                 'courses' => $active_courses
             ]);
-        }else{
+        } else {
             $active_courses = Course::where('status', 'Activo')->with('program', 'instructor_programs', 'person')->get();
             return view('sigac::reports.active_courses.table')->with([
-                'courses' => $active_courses    
+                'courses' => $active_courses
             ]);
         }
 
 
-       
+
     }
 }
