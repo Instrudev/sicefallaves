@@ -1,7 +1,8 @@
 <?php
 
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Modules\BIENESTAR\Http\Controllers\AuthController;
+use Modules\SIGAC\Http\Controllers\BiometricDispenseController;
 use Modules\SIGAC\Http\Controllers\ReportController;
 
 /*
@@ -22,5 +23,9 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->prefix('sigac')->group(function () {
-Route::get('/instructors',[ReportController::class,'instructors_search_Api']);  
+    Route::get('/instructors', [ReportController::class, 'instructors_search_Api']);
+
+    Route::post('/biometric/auth', [BiometricDispenseController::class, 'authenticate']);
+    Route::post('/dispense/confirm', [BiometricDispenseController::class, 'confirm']);
+    Route::post('/keys/return', [BiometricDispenseController::class, 'returnKey']);
 });
